@@ -73,6 +73,29 @@ PRESETS: dict[str, dict[str, Any]] = {
     "logo": {"label": "Logo Concept", "width": 1024, "height": 1024},
 }
 ENHANCE_MODES = ("image_prompt", "ad_hook", "tagline", "script_beats")
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+WEB_MANIFEST = {
+    "name": "B.A.D. Studio HUD",
+    "short_name": "B.A.D. HUD",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#070B14",
+    "theme_color": "#070B14",
+    "icons": [
+        {
+            "src": "/apple-touch-icon.png",
+            "sizes": "180x180",
+            "type": "image/png",
+            "purpose": "any",
+        },
+        {
+            "src": "/assets/bad-studio-emblem.png",
+            "sizes": "1024x1024",
+            "type": "image/png",
+            "purpose": "any",
+        },
+    ],
+}
 
 HUD_HTML = r"""<!DOCTYPE html>
 <html lang="en">
@@ -81,6 +104,10 @@ HUD_HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070B14">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="B.A.D. HUD">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/assets/bad-studio-emblem.png">
+<link rel="manifest" href="/manifest.json">
 <title>B.A.D. Studio HUD</title>
 <style>
   :root {
@@ -112,6 +139,15 @@ HUD_HTML = r"""<!DOCTYPE html>
     padding: 18px 18px 14px;
     border-bottom: 2px solid #38BDF8;
     background: #070B14;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .emblem {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    flex: 0 0 auto;
+    background: #070B14;
+    border: 1px solid #38BDF8;
   }
   .kicker {
     color: #EF4444;
@@ -300,6 +336,7 @@ HUD_HTML = r"""<!DOCTYPE html>
   @media (max-width: 860px) {
     .stage { grid-template-columns: 1fr; }
     .top { flex-direction: column; align-items: stretch; }
+    .emblem { width: 56px; height: 56px; }
     .vitals { justify-content: flex-start; }
     .span-2 { grid-column: auto; }
     h1 { font-size: 24px; }
@@ -308,10 +345,13 @@ HUD_HTML = r"""<!DOCTYPE html>
 </head>
 <body>
 <header class="top">
-  <div>
-    <div class="kicker">BUILD A DREAM</div>
-    <h1>B.A.D. STUDIO</h1>
-    <p class="sub">CAPTAIN ROJO | Q-BRANCH RENDER LINK | RTX 5060 8GB</p>
+  <div class="brand">
+    <img class="emblem" src="/assets/bad-studio-emblem.png" width="72" height="72" alt="B.A.D. Studio emblem">
+    <div>
+      <div class="kicker">BUILD A DREAM</div>
+      <h1>B.A.D. STUDIO</h1>
+      <p class="sub">CAPTAIN ROJO | Q-BRANCH RENDER LINK | RTX 5060 8GB</p>
+    </div>
   </div>
   <div class="vitals" aria-label="Service health">
     <span id="comfy-badge" class="badge">COMFYUI CHECKING</span>
@@ -1482,6 +1522,34 @@ async def home():
             "Cache-Control": "no-store",
         },
     )
+
+
+def _packaged_asset(filename: str) -> Path:
+    """Return one file shipped in assets/. Names are fixed by the caller."""
+    root = ASSETS_DIR.resolve()
+    candidate = (root / filename).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found") from exc
+    if not candidate.is_file():
+        raise HTTPException(status_code=404, detail="Asset not found")
+    return candidate
+
+
+@app.get("/assets/bad-studio-emblem.png")
+async def studio_emblem():
+    return FileResponse(_packaged_asset("bad-studio-emblem.png"), media_type="image/png")
+
+
+@app.get("/apple-touch-icon.png")
+async def apple_touch_icon():
+    return FileResponse(_packaged_asset("apple-touch-icon.png"), media_type="image/png")
+
+
+@app.get("/manifest.json")
+async def web_manifest():
+    return JSONResponse(WEB_MANIFEST, media_type="application/manifest+json")
 
 
 @app.get("/api/health")

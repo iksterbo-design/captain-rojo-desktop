@@ -762,3 +762,46 @@ def test_preset_seed_and_negative_reach_the_workflow(client: TestClient):
     assert logo_job["width"] == 1024
     assert logo_job["height"] == 1024
     assert logo_job["preset"] == "logo"
+
+
+def test_home_screen_icon_and_manifest(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    page = client.get("/")
+    html = page.text
+    assert '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">' in html
+    assert '<link rel="icon" type="image/png" href="/assets/bad-studio-emblem.png">' in html
+    assert '<link rel="manifest" href="/manifest.json">' in html
+    assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html
+    assert '<meta name="apple-mobile-web-app-title" content="B.A.D. HUD">' in html
+    assert 'src="/assets/bad-studio-emblem.png"' in html
+    assert 'alt="B.A.D. Studio emblem"' in html
+
+    monkeypatch.setenv("BAD_HUD_TOKEN", "hud-secret")
+    icon = client.get("/apple-touch-icon.png")
+    emblem = client.get("/assets/bad-studio-emblem.png")
+    manifest = client.get("/manifest.json")
+    assert icon.status_code == 200
+    assert emblem.status_code == 200
+    assert manifest.status_code == 200
+    assert icon.headers["content-type"].startswith("image/png")
+    assert emblem.headers["content-type"].startswith("image/png")
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert icon.content.startswith(b"\x89PNG")
+    assert emblem.content.startswith(b"\x89PNG")
+
+    from io import BytesIO
+    from PIL import Image
+
+    with Image.open(BytesIO(icon.content)) as image:
+        assert image.size == (180, 180)
+    with Image.open(BytesIO(emblem.content)) as image:
+        assert image.size == (1024, 1024)
+
+    body = manifest.json()
+    assert body["name"] == "B.A.D. Studio HUD"
+    assert body["short_name"] == "B.A.D. HUD"
+    assert body["display"] == "standalone"
+    assert body["background_color"] == "#070B14"
+    assert body["theme_color"] == "#070B14"
+    sources = {item["src"] for item in body["icons"]}
+    assert "/apple-touch-icon.png" in sources
+    assert "/assets/bad-studio-emblem.png" in sources
