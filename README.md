@@ -23,6 +23,8 @@ Output: `src-tauri/target/release/captain-rojo.exe`
 
 `rojo_bridge.py` is the render bridge for the Alienware. It keeps a single ComfyUI job in flight for the 8GB GPU, expands the storyboard through local Ollama when that server is up, and falls back to the raw prompt when it is not. The iPad HUD is served on port 8787.
 
+Double-click `Install-BAD-Studio.bat` on the Alienware. It creates `.venv`, installs the Python packages, puts a B.A.D. Studio shortcut on the Desktop, and starts the HUD. The window prints `iPad HUD URL: http://<tailscale-ipv4>:8787`. On the iPad, open that URL in Safari and tap Install on iPad.
+
 ```powershell
 python -m pip install -r requirements.txt
 powershell -ExecutionPolicy Bypass -File .\scripts\Start-BADStudio.ps1

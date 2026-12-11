@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import threading
 import time
+import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
 
@@ -18,6 +20,7 @@ from PIL import Image
 
 from rojo_bridge import (
     app,
+    build_ipad_profile,
     bind_host,
     build_workflow,
     engine,
@@ -805,3 +808,66 @@ def test_home_screen_icon_and_manifest(client: TestClient, monkeypatch: pytest.M
     sources = {item["src"] for item in body["icons"]}
     assert "/apple-touch-icon.png" in sources
     assert "/assets/bad-studio-emblem.png" in sources
+
+
+def _plist_pairs(element: ET.Element) -> dict[str, ET.Element]:
+    children = list(element)
+    pairs: dict[str, ET.Element] = {}
+    for index in range(0, len(children), 2):
+        pairs[children[index].text or ""] = children[index + 1]
+    return pairs
+
+
+def test_ipad_install_profile_and_windows_installer(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    page = client.get("/").text
+    assert 'href="/install-ipad-profile"' in page
+    assert "INSTALL ON IPAD" in page
+    assert "Profile Downloaded" in page
+    assert "Add to Home Screen" in page
+    assert "innerhtml" not in page.lower()
+
+    monkeypatch.setenv("BAD_HUD_TOKEN", "hud-secret")
+    response = client.get("/install-ipad-profile")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/x-apple-aspen-config")
+    assert 'filename="BAD-Studio-HUD.mobileconfig"' in response.headers["content-disposition"]
+    assert "com.apple.webClip.managed" in response.text
+
+    document = response.text
+    if document.startswith("<?xml"):
+        document = document.split("?>", 1)[1]
+    if "<!DOCTYPE" in document:
+        document = document.split(">", 1)[1]
+    plist = ET.fromstring(document.strip())
+    assert plist.tag == "plist"
+    profile = _plist_pairs(plist[0])
+    assert profile["PayloadType"].text == "Configuration"
+    clips = list(profile["PayloadContent"])
+    web_clip = _plist_pairs(clips[0])
+    assert web_clip["PayloadType"].text == "com.apple.webClip.managed"
+    assert web_clip["Label"].text == "B.A.D. Studio"
+    assert web_clip["FullScreen"].tag == "true"
+    assert web_clip["IsRemovable"].tag == "true"
+    assert web_clip["Precomposed"].tag == "true"
+    expected = str(client.base_url).rstrip("/")
+    assert web_clip["URL"].text == expected
+    embedded = "".join((web_clip["Icon"].text or "").split())
+    icon_b64 = base64.b64encode(Path("assets/apple-touch-icon.png").read_bytes()).decode("ascii")
+    assert embedded == icon_b64
+
+    other = build_ipad_profile("http://100.64.8.8:8787/")
+    assert "<string>http://100.64.8.8:8787</string>" in other
+    assert "http://100.64.8.8:8787/" not in other
+
+    bat = Path("Install-BAD-Studio.bat").read_text(encoding="utf-8")
+    assert "powershell.exe -NoProfile -ExecutionPolicy Bypass -File" in bat
+    assert "%~dp0scripts\\Install-BADStudio.ps1" in bat
+    assert "pause" in bat.lower()
+    installer = Path("scripts/Install-BADStudio.ps1").read_text(encoding="utf-8")
+    assert "Python 3 was not found on PATH." in installer
+    assert ".venv" in installer
+    assert "pip install -r" in installer
+    assert "bad-studio-emblem.ico" in installer
+    assert "WScript.Shell" in installer
+    assert "Start-BADStudio.ps1" in installer
+    assert "iPad HUD URL:" in installer

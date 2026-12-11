@@ -26,6 +26,7 @@ Environment:
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
 import logging
@@ -44,7 +45,7 @@ from typing import Any, Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
@@ -134,7 +135,7 @@ HUD_HTML = r"""<!DOCTYPE html>
   .top {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
+    align-items: center;
     gap: 16px;
     padding: 18px 18px 14px;
     border-bottom: 2px solid #38BDF8;
@@ -164,6 +165,30 @@ HUD_HTML = r"""<!DOCTYPE html>
   }
   .sub { margin: 6px 0 0; color: #38BDF8; font-size: 13px; letter-spacing: 0.08em; }
   .vitals { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .toolbar { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 460px; }
+  a.install {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    background: #0F172A;
+    color: #38BDF8;
+    border: 1px solid #38BDF8;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+  .install-hint {
+    margin: 0;
+    color: #38BDF8;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.35;
+    text-align: right;
+  }
   .badge {
     display: inline-flex;
     align-items: center;
@@ -338,6 +363,8 @@ HUD_HTML = r"""<!DOCTYPE html>
     .top { flex-direction: column; align-items: stretch; }
     .emblem { width: 56px; height: 56px; }
     .vitals { justify-content: flex-start; }
+    .toolbar { align-items: stretch; max-width: none; }
+    .install-hint { text-align: left; }
     .span-2 { grid-column: auto; }
     h1 { font-size: 24px; }
   }
@@ -353,11 +380,15 @@ HUD_HTML = r"""<!DOCTYPE html>
       <p class="sub">CAPTAIN ROJO | Q-BRANCH RENDER LINK | RTX 5060 8GB</p>
     </div>
   </div>
-  <div class="vitals" aria-label="Service health">
-    <span id="comfy-badge" class="badge">COMFYUI CHECKING</span>
-    <span id="ollama-badge" class="badge">OLLAMA CHECKING</span>
-    <span id="vram" class="badge">VRAM --</span>
-    <span id="queue" class="badge">QUEUE 0</span>
+  <div class="toolbar">
+    <div class="vitals" aria-label="Service health">
+      <span id="comfy-badge" class="badge">COMFYUI CHECKING</span>
+      <span id="ollama-badge" class="badge">OLLAMA CHECKING</span>
+      <span id="vram" class="badge">VRAM --</span>
+      <span id="queue" class="badge">QUEUE 0</span>
+    </div>
+    <a class="install" href="/install-ipad-profile">INSTALL ON IPAD</a>
+    <p class="install-hint">Tap Allow, then open Settings &#8594; Profile Downloaded &#8594; Install &#8212; or use Safari Share &#8594; Add to Home Screen.</p>
   </div>
 </header>
 <main class="stage">
@@ -1550,6 +1581,84 @@ async def apple_touch_icon():
 @app.get("/manifest.json")
 async def web_manifest():
     return JSONResponse(WEB_MANIFEST, media_type="application/manifest+json")
+
+
+def build_ipad_profile(base_url: str) -> str:
+    """Apple Web Clip profile so the iPad can install the HUD from Safari."""
+    hud_url = base_url.strip().rstrip("/")
+    safe_url = (
+        hud_url.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+    icon_b64 = base64.b64encode(_packaged_asset("apple-touch-icon.png").read_bytes()).decode("ascii")
+    wrapped = "\n".join(icon_b64[index : index + 68] for index in range(0, len(icon_b64), 68))
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        "<dict>\n"
+        "  <key>PayloadContent</key>\n"
+        "  <array>\n"
+        "    <dict>\n"
+        "      <key>FullScreen</key>\n"
+        "      <true/>\n"
+        "      <key>Icon</key>\n"
+        "      <data>\n"
+        f"{wrapped}\n"
+        "      </data>\n"
+        "      <key>IsRemovable</key>\n"
+        "      <true/>\n"
+        "      <key>Label</key>\n"
+        "      <string>B.A.D. Studio</string>\n"
+        "      <key>PayloadDescription</key>\n"
+        "      <string>Adds the B.A.D. Studio HUD to the iPad Home Screen.</string>\n"
+        "      <key>PayloadDisplayName</key>\n"
+        "      <string>B.A.D. Studio</string>\n"
+        "      <key>PayloadIdentifier</key>\n"
+        "      <string>com.badstudio.hud.webclip</string>\n"
+        "      <key>PayloadType</key>\n"
+        "      <string>com.apple.webClip.managed</string>\n"
+        "      <key>PayloadUUID</key>\n"
+        "      <string>8C2A1F44-6B1E-4A7D-9C31-0B5E2A7D4F10</string>\n"
+        "      <key>PayloadVersion</key>\n"
+        "      <integer>1</integer>\n"
+        "      <key>Precomposed</key>\n"
+        "      <true/>\n"
+        "      <key>URL</key>\n"
+        f"      <string>{safe_url}</string>\n"
+        "    </dict>\n"
+        "  </array>\n"
+        "  <key>PayloadDisplayName</key>\n"
+        "  <string>B.A.D. Studio HUD</string>\n"
+        "  <key>PayloadIdentifier</key>\n"
+        "  <string>com.badstudio.hud</string>\n"
+        "  <key>PayloadRemovalDisallowed</key>\n"
+        "  <false/>\n"
+        "  <key>PayloadType</key>\n"
+        "  <string>Configuration</string>\n"
+        "  <key>PayloadUUID</key>\n"
+        "  <string>5F0E9C22-1A44-4D88-B6A1-3C7D90E2B451</string>\n"
+        "  <key>PayloadVersion</key>\n"
+        "  <integer>1</integer>\n"
+        "</dict>\n"
+        "</plist>\n"
+    )
+
+
+@app.get("/install-ipad-profile")
+async def install_ipad_profile(request: Request):
+    profile = build_ipad_profile(str(request.base_url))
+    return Response(
+        content=profile,
+        media_type="application/x-apple-aspen-config",
+        headers={
+            "Content-Disposition": 'attachment; filename="BAD-Studio-HUD.mobileconfig"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/health")
