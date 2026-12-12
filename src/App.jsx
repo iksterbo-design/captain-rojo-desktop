@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button } from "./components/Button";
 import { Input } from "./components/Input";
 import { Card } from "./components/Card";
+import { BadHubCard } from "./components/BadHubCard";
+import { CrewRosterCard } from "./components/CrewRosterCard";
 
 function App() {
   const [status, setStatus] = useState("idle");
@@ -14,7 +16,7 @@ function App() {
   const runHealth = async () => {
     setLoading(true);
     try {
-      const res = await invoke<string>("health_check");
+      const res = await invoke("health_check");
       setHealth(JSON.parse(res));
       setResult(res);
     } catch (e) {
@@ -32,6 +34,9 @@ function App() {
       </header>
 
       <main className="flex-1 container mx-auto px-6 py-8 max-w-4xl">
+        <BadHubCard />
+        <CrewRosterCard />
+
         {/* Health card */}
         <Card title="Environment Health">
           <Button onClick={runHealth} loading={loading}>

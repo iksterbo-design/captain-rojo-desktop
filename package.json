@@ -1,14 +1,17 @@
 {
   "name": "captain-rojo-desktop",
   "version": "1.0.0",
-  "description": "Captain Rojo / Build a Dream — AI branding & ad-production desktop app",
+  "description": "Captain Rojo / Build a Dream - AI branding & ad-production desktop app",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "tauri dev",
+    "dev": "vite",
     "build": "vite build",
-    "serve": "vite",
-    "lint": "eslint . --fix",
-    "tauri:build": "tauri build"
+    "preview": "vite preview --port 1420 --strictPort",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "lint": "eslint . --fix"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.x",
@@ -24,5 +27,8 @@
     "autoprefixer": "^10.x",
     "eslint": "^8.x",
     "eslint-plugin-react": "^7.x"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
   }
 }

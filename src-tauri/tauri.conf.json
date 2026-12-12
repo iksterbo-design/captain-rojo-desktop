@@ -1,26 +1,34 @@
 {
-  "build": {
-    "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist",
-    "devUrl": "http://localhost:1420"
-  },
+  "$schema": "https://schema.tauri.app/config/2",
   "productName": "Captain Rojo",
   "version": "1.0.0",
   "identifier": "com.rojo.captainrojo",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
   "app": {
     "windows": [
       {
+        "title": "Captain Rojo",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
         "minHeight": 600
       }
-    ]
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420 http://127.0.0.1:1420 http://127.0.0.1:8787 http://localhost:8787 http://192.168.4.21:8787; img-src 'self' data: blob: http://127.0.0.1:8787 http://localhost:8787 http://192.168.4.21:8787; media-src 'self' blob: http://127.0.0.1:8787 http://localhost:8787 http://192.168.4.21:8787"
+    }
   },
   "bundle": {
     "active": true,
     "targets": "nsis",
-    "icon": ["icons/icon.ico", "icons/icon.png"]
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
   }
 }
