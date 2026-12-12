@@ -1,0 +1,9 @@
+# build artifacts / local secrets (Wire-BAD-Hub 2026-12-11)
+node_modules/
+dist/
+src-tauri/target/
+*.bak.*
+.env.rojo
+.env*.local
+build.log
+nul
